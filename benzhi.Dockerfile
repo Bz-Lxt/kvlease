@@ -8,6 +8,7 @@ ENV TZ=Asia/Shanghai
 
 WORKDIR /app
 
+COPY go.mod ./
 
 COPY . .
 
