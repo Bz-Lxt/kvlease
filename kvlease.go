@@ -2,9 +2,9 @@ package kvlease
 
 import (
 	"errors"
-	"runtime"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -75,22 +75,18 @@ func (t *Table) Acquire(key, owner string) error {
 		}
 		t.leases[key] = lease{owner: owner, exp: now.Add(t.ttl)}
 		t.mu.Unlock()
-		n := t.ops
-		runtime.Gosched()
-		t.ops = n + 1
+		atomic.AddInt64(&t.ops, 1)
 		return nil
 	}
 	t.leases[key] = lease{owner: owner, exp: now.Add(t.ttl)}
 	t.mu.Unlock()
-	n := t.ops
-	runtime.Gosched()
-	t.ops = n + 1
+	atomic.AddInt64(&t.ops, 1)
 	return nil
 }
 
 // Ops returns how many successful Acquire calls have finished.
 func (t *Table) Ops() int {
-	return int(t.ops)
+	return int(atomic.LoadInt64(&t.ops))
 }
 
 func (t *Table) Renew(key, owner string) error {
