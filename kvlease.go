@@ -2,6 +2,7 @@ package kvlease
 
 import (
 	"errors"
+	"runtime"
 	"sort"
 	"sync"
 	"time"
@@ -36,6 +37,7 @@ type Table struct {
 	ttl    time.Duration
 	clock  Clock
 	leases map[string]lease
+	ops    int64
 }
 
 func New(ttl time.Duration) (*Table, error) {
@@ -65,17 +67,30 @@ func (t *Table) Acquire(key, owner string) error {
 		return ErrEmpty
 	}
 	t.mu.Lock()
-	defer t.mu.Unlock()
 	now := t.clock.Now()
 	if cur, ok := t.leases[key]; ok && !t.expired(cur, now) {
 		if cur.owner != owner {
+			t.mu.Unlock()
 			return ErrHeld
 		}
 		t.leases[key] = lease{owner: owner, exp: now.Add(t.ttl)}
+		t.mu.Unlock()
+		n := t.ops
+		runtime.Gosched()
+		t.ops = n + 1
 		return nil
 	}
 	t.leases[key] = lease{owner: owner, exp: now.Add(t.ttl)}
+	t.mu.Unlock()
+	n := t.ops
+	runtime.Gosched()
+	t.ops = n + 1
 	return nil
+}
+
+// Ops returns how many successful Acquire calls have finished.
+func (t *Table) Ops() int {
+	return int(t.ops)
 }
 
 func (t *Table) Renew(key, owner string) error {
