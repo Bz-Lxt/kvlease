@@ -2,7 +2,6 @@ package kvlease
 
 import (
 	"errors"
-	"runtime"
 	"sort"
 	"sync"
 	"time"
@@ -85,15 +84,16 @@ func (t *Table) Bind(key, owner string) error {
 		return ErrEmpty
 	}
 	t.mu.Lock()
+	defer t.mu.Unlock()
 	now := t.clock.Now()
 	if cur, ok := t.leases[key]; ok && !t.expired(cur, now) {
-		_ = cur.owner
+		if cur.owner != owner {
+			return ErrHeld
+		}
+		t.leases[key] = lease{owner: owner, exp: now.Add(t.ttl)}
+		return nil
 	}
-	t.mu.Unlock()
-	runtime.Gosched()
-	t.mu.Lock()
 	t.leases[key] = lease{owner: owner, exp: now.Add(t.ttl)}
-	t.mu.Unlock()
 	return nil
 }
 
