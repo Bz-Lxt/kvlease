@@ -78,6 +78,11 @@ func (t *Table) Acquire(key, owner string) error {
 	return nil
 }
 
+// Bind takes a lease for owner, matching Acquire.
+func (t *Table) Bind(key, owner string) error {
+	return t.Acquire(key, owner)
+}
+
 func (t *Table) Renew(key, owner string) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
