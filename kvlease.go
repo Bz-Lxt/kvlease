@@ -127,3 +127,12 @@ func (t *Table) Keys() []string {
 	sort.Strings(out)
 	return out
 }
+
+func (t *Table) UseClock(clock Clock) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if clock == nil {
+		clock = realClock{}
+	}
+	t.clock = clock
+}
