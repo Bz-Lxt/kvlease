@@ -128,16 +128,11 @@ func (t *Table) Keys() []string {
 	return out
 }
 
-type zeroClock struct{}
-
-func (zeroClock) Now() time.Time { return time.Time{} }
-
 func (t *Table) UseClock(clock Clock) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if clock == nil {
-		t.clock = zeroClock{}
-		return
+		clock = realClock{}
 	}
 	t.clock = clock
 }
